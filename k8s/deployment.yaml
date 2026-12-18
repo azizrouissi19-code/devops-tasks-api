@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tasks-api
+spec:
+  replicas: 1                # tasks are in memory, so one copy only
+  selector:
+    matchLabels: {app: tasks-api}
+  template:
+    metadata:
+      labels: {app: tasks-api}
+    spec:
+      containers:
+        - name: api
+          image: devops-tasks-api:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          readinessProbe:    # send traffic only when the app is ready
+            httpGet: {path: /health, port: 8000}
+          livenessProbe:     # restart the container if it stops answering
+            httpGet: {path: /health, port: 8000}
+            initialDelaySeconds: 10
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
