@@ -1,0 +1,26 @@
+services:
+  api:
+    build: .
+    image: devops-tasks-api:latest
+    ports: ["8000:8000"]
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+
+  prometheus:            # collects the metrics  -> http://localhost:9090
+    image: prom/prometheus:latest
+    ports: ["9090:9090"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:               # dashboard             -> http://localhost:3001
+    image: grafana/grafana:latest
+    ports: ["127.0.0.1:3001:3000"]
+    environment:         # local demo only: no login needed to view
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+    volumes:
+      - ./monitoring/datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro
+      - ./monitoring/dashboards:/etc/grafana/provisioning/dashboards:ro
+
+  jaeger:                # tracing               -> http://localhost:16686
+    image: jaegertracing/all-in-one:latest
+    ports: ["16686:16686"]
