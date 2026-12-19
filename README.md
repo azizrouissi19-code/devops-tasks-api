@@ -124,3 +124,11 @@ k8s/                 Kubernetes manifests
 monitoring/          Prometheus and Grafana settings
 openapi.yaml         API description used by the ZAP scan
 ```
+
+## Report and presentation
+
+- Final report: [docs/REPORT.md](docs/REPORT.md) and [docs/Final_Report.docx](docs/Final_Report.docx)
+- Presentation: [docs/Presentation.pptx](docs/Presentation.pptx)
+- Evidence (scans, metrics, logs, dashboards, traces): [docs/evidence/](docs/evidence/)
+
+Author: Mohamed Aziz Rouissi
