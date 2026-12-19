@@ -1,0 +1,77 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:                          # 1. Test + SAST
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -r requirements-dev.txt
+      - name: Unit tests
+        run: pytest -v
+      - name: SAST scan (Bandit)
+        run: |
+          mkdir reports
+          bandit app.py -f txt -o reports/sast-bandit.txt || (cat reports/sast-bandit.txt; exit 1)
+          cat reports/sast-bandit.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: sast-report, path: reports/}
+
+  deploy:                        # 2. Build, deploy to Kubernetes, DAST
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker build -t devops-tasks-api:latest .
+      - name: Create a Kubernetes cluster (kind)
+        uses: helm/kind-action@v1
+        with: {cluster_name: demo}
+      - name: Deploy
+        run: |
+          kind load docker-image devops-tasks-api:latest --name demo
+          kubectl apply -f k8s/
+          kubectl rollout status deployment/tasks-api --timeout=120s
+      - name: Smoke test
+        run: |
+          kubectl port-forward service/tasks-api 8000:8000 &
+          sleep 5
+          curl --fail http://localhost:8000/health
+          curl --fail -X POST http://localhost:8000/tasks -H "Content-Type: application/json" -d '{"title":"from CI"}'
+      - name: DAST scan (OWASP ZAP)
+        run: |
+          mkdir reports
+          cp openapi.yaml reports/
+          chmod -R 777 reports
+          docker run --rm --network host -v "$PWD/reports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+            zap-api-scan.py -t openapi.yaml -f openapi -r dast-zap.html -I
+      - name: Show application logs
+        if: always()
+        run: kubectl logs deployment/tasks-api --tail=50
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: dast-report, path: reports/dast-zap.html}
+
+  publish:                       # 3. Push the image (main branch only)
+    needs: deploy
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - name: Build and push
+        run: |
+          IMAGE=ghcr.io/$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          docker build -t $IMAGE:latest -t $IMAGE:${{ github.sha }} .
+          docker push --all-tags $IMAGE

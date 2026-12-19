@@ -1,0 +1,26 @@
+openapi: 3.0.3
+info: {title: Tasks API, version: "1.0"}
+servers:
+  - url: http://localhost:8000
+paths:
+  /health:
+    get: {responses: {"200": {description: OK}}}
+  /metrics:
+    get: {responses: {"200": {description: OK}}}
+  /tasks:
+    get: {responses: {"200": {description: OK}}}
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: {type: string, example: study}
+      responses: {"201": {description: Created}}
+  /tasks/{task_id}:
+    parameters:
+      - {name: task_id, in: path, required: true, schema: {type: integer, example: 1}}
+    get: {responses: {"200": {description: OK}}}
+    put: {responses: {"200": {description: OK}}}
+    delete: {responses: {"204": {description: Deleted}}}
